@@ -13,7 +13,7 @@
   css.href = new URL('ai-live.css?v=20260922-3', assetBase).href;
   shadow.appendChild(css);
   const compactCss = document.createElement('link');
-  compactCss.rel = 'stylesheet'; compactCss.href = new URL('ai-live-compact.css?v=20260922-3', assetBase).href;
+  compactCss.rel = 'stylesheet'; compactCss.href = new URL('ai-live-compact.css?v=20261203-2', assetBase).href;
   shadow.appendChild(compactCss);
   const scenarioCss = document.createElement('link');
   scenarioCss.rel = 'stylesheet'; scenarioCss.href = new URL('ai-scenarios.css?v=20261203-1', assetBase).href;
@@ -111,6 +111,28 @@
     view.status.textContent = view.compact ? view.compact.status(text, error) : text;
     view.status.classList.toggle('error', !!error);
   }
+  function showSearch(box, metadata) {
+    const links = document.createDocumentFragment();
+    for (const chunk of metadata.groundingChunks || []) {
+      const web = chunk.web;
+      if (!web || !/^https:\/\//i.test(web.uri)) continue;
+      const link = document.createElement('a');
+      link.href = web.uri; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.textContent = web.title || web.uri; links.append(link, ' ');
+    }
+    const html = metadata.searchEntryPoint?.renderedContent;
+    if (!links.childNodes.length && !html && !metadata.webSearchQueries?.length) return;
+    box.replaceChildren(document.createTextNode('已使用 Google 搜尋 '), links);
+    if (typeof html === 'string' && html) {
+      // Google 的搜尋建議保留原樣式，放在獨立來源的無腳本框內。
+      const frame = document.createElement('iframe');
+      frame.title = 'Google 搜尋建議'; frame.referrerPolicy = 'no-referrer';
+      frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+      frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: https://*.gstatic.com https://*.google.com; form-action \'none\'"><base target="_blank">' + html;
+      box.append(frame);
+    }
+    box.hidden = false;
+  }
   function append(view, event) {
     if (event.newLine) delete view.lines[event.role];
     const subtitles = view.sessionSettings ? view.sessionSettings.subtitles : view.settings.get().subtitles;
@@ -135,6 +157,7 @@
   }
   function end(view, message) {
     if (!view.client) return;
+    view.camera?.stop();
     view.version++;
     view.client.stop();
     controls(view, false, false);
@@ -266,7 +289,11 @@
     view.feedback.resume.addEventListener('click', () => view.client.resumeAudio());
     page.appendChild(view.settings.element);
 
+    const search = document.createElement('section');
+    search.className = 'call-search'; search.setAttribute('aria-label', '最近一次 Google 搜尋');
+    view.log.after(search);
     function empty() {
+      search.hidden = true; search.replaceChildren();
       view.lines = {};
       if (view.compact) { view.log.innerHTML = view.compact.empty(); return; }
       view.log.innerHTML = '<div class="empty"><div class="orb" aria-hidden="true">' + (tutor ? '✦' : '◉') +
@@ -278,6 +305,7 @@
     empty();
     view.client = new window.DFLiveClient({
       state: text => status(view, text),
+      grounding: metadata => showSearch(search, metadata),
       text: event => append(view, event),
       turn: () => { view.lines = {}; },
       ready: info => {
@@ -286,7 +314,7 @@
         view.client.volume(volumePercent / 100);
         if (!info.resumed && view.sessionGreeting) view.client.prompt(view.sessionGreeting);
       },
-      ended: () => { view.capture.finish(); controls(view, false, false); },
+      ended: () => { view.camera?.stop(); view.capture.finish(); controls(view, false, false); },
       error: text => { if (!view.client.run) end(view); status(view, text, true); },
       record: payload => { ticket(payload, 'ai-call-record').catch(error => status(view, '本次通話記錄沒存到：' + (error && error.message || '未知原因'), true)); },
       activity: activity,
@@ -389,6 +417,7 @@
     use: () => switchView('chat'), change: scene => {
       if (views.chat) {
         views.chat.model.value = scene.model;
+        views.chat.camera.refresh();
         views.chat.settings.element.dispatchEvent(new Event('close'));
         if (!views.chat.busy) { views.chat.capture.clear(); views.chat.empty(); }
       }

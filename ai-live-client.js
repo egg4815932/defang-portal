@@ -233,6 +233,9 @@
         run.resumeHandle = update.resumable ? update.newHandle : '';
       }
       const content = message.serverContent || {};
+      if (content.groundingMetadata && run.ticket.setup?.tools?.some(tool => tool.googleSearch)) {
+        this.emit('grounding', content.groundingMetadata);
+      }
       if (content.interrupted) { this.clearAudio(run); this.emit('turn'); }
       if (content.inputTranscription && content.inputTranscription.text) {
         this.emit('text', { role: 'user', text: content.inputTranscription.text });
@@ -267,6 +270,12 @@
         run.socket.send(JSON.stringify(value)); return true;
       }
       return false;
+    }
+    videoFrame(data) {
+      const run = this.run;
+      if (!run?.ready || run.testing || run.muted || !run.ticket || run.ticket.expiresAt <= Date.now() ||
+          !run.socket || run.socket.bufferedAmount > 256000 || (run.settings?.automatic === 'off' && !run.manualSpeaking)) return false;
+      return this.send(run, {realtimeInput:{video:{mimeType:'image/jpeg', data}}});
     }
     prompt(text) {
       const run = this.run;

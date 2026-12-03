@@ -84,6 +84,7 @@ var DFAISchema = (function () {
   choice('subtitles', '文字字幕', '模型與聲音', [['both', '雙方'], ['user', '只有我'], ['model', '只有 AI'], ['off', '關閉']], 'both');
   choice('thinking', '思考深度', '模型與聲音', [['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']], 'LOW', '只適用 Extended Thinking。');
   choice('thinking4', '思考深度', '模型與聲音', [['MINIMAL', '快速回應'], ['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']], 'MINIMAL', 'Gemini 4 Live 預設快速回應。需要多想幾步時，可以提高深度。');
+  choice('geminiWebSearch', 'Google 網路搜尋', '模型與聲音', onoff, 'off', 'Gemini Live 需要查最新資料時可使用 Google。實際搜尋才使用這把 Gemini Key 所屬專案的搜尋額度，一個問題可能搜尋多次。');
   // GPT-Live 專用：luna 的思考檔位與單次回答上限；兩項都在 delegation.responses 裡生效。
   // 這幾格設定的是大腦：語音層只負責聽與說，推理都在這裡。
   // OpenAI 的大腦由 OpenAI 自己接（responses delegation）；Gemini 的要我們自己接（client delegation）。

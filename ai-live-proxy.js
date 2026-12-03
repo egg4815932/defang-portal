@@ -6,6 +6,19 @@
   const devices = new Map();
   const sessionClosers = new Map();
   const prefRequests = new Map();
+  let cameraId = 0, cameraUpdate;
+  window.DFAIProxyCamera = update => ({
+    start() {
+      cameraUpdate = update;
+      try { bridge.audio({command:'camera-on', cameraId:++cameraId}); }
+      catch (error) { cameraUpdate = null; update({state:'off', message:error.message}); }
+    },
+    stop() {
+      if (!cameraUpdate) return;
+      cameraUpdate = null;
+      bridge.audio({command:'camera-off', cameraId});
+    }
+  });
   class ProxyClient {
     constructor(callbacks) { this.callbacks = callbacks; this.run = null; this.id = 0; this.boost = 1; client = this; }
     async start(getTicket, deviceId, settings) {
@@ -52,6 +65,14 @@
     }
   }
   bridge.onAudio(async m => {
+    if (m.type === 'camera') {
+      if (cameraUpdate && m.cameraId === cameraId) {
+        const update = cameraUpdate;
+        if (m.value.state === 'off') cameraUpdate = null;
+        update(m.value);
+      }
+      return;
+    }
     if (m.type === 'close-session') {
       const close = sessionClosers.get(m.runId);
       if (close) {

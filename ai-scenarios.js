@@ -27,7 +27,7 @@
       '<span><span class="field-badge badge-local">本機</span>只在你這邊生效，模型看不到</span></div>' +
       '<div class="scenario-cols" data-groups></div><label class="material-field" data-material-field><span class="field-title">一起儲存的教材<span class="field-badge badge-prompt" title="文字指令：教材會包成 &lt;教材&gt; 區塊，接在指令後面送出。">指令</span></span><textarea data-material maxlength="12000" placeholder="貼上教材；沒有教材也可以建立一般對話情境"></textarea><small class="count-line" data-count></small></label>' +
       '<details class="scenario-group"><summary>完整送出指令</summary><p class="note" data-instruction-note></p><h3>1. 建立通話時</h3><pre data-instruction></pre><h3>2. 接通後補送一次</h3><pre data-opening-instruction></pre><p class="note" data-opening-limit></p><h3>3. 時間到才送</h3><p class="note" data-nudge-note></p><pre data-nudge-instruction></pre><div data-brain-instructions><h3>大腦的系統指令</h3><pre data-brain-instruction></pre><div data-brain-opening-block><h3>Gemini 大腦的開場請求</h3><pre data-brain-opening></pre></div></div></details>' +
-      '<details class="scenario-group"><summary>系統固定限制</summary><p class="note">設定管理只開放 DR136／DR252；學員須有分頁權限、情境授權及剩餘次數，每次最多 5 分鐘。所有讀寫先驗證登入。API Key 只留後端；票證只開一個新會話，模型與指令等欄位會鎖定。回覆為語音；Gemini 使用 16／24 kHz PCM，GPT-Live 使用 WebRTC。每分鐘最多 6 次取票、通話最長 30 分鐘、教材最多 12,000 字。GPT-Live 可依情境開關網路搜尋；Gemini 沒有搜尋。兩者都沒有操作內部系統的工具，改寫指令不會新增權限。這些不是情境可解除的限制。</p></details></div></div>' +
+      '<details class="scenario-group"><summary>系統固定限制</summary><p class="note">設定管理只開放 DR136／DR252；學員須有分頁權限、情境授權及剩餘次數，每次最多 5 分鐘。所有讀寫先驗證登入。API Key 只留後端；票證只開一個新會話，模型與指令等欄位會鎖定。回覆為語音；Gemini 使用 16／24 kHz PCM，GPT-Live 使用 WebRTC。每分鐘最多 6 次取票、通話最長 30 分鐘、教材最多 12,000 字。Gemini Live 的 Google 網路搜尋與 GPT-Live 的大腦網路搜尋可在情境中分別開關。兩者都沒有操作內部系統的工具，改寫指令不會新增權限。這些不是情境可解除的限制。</p></details></div></div>' +
       '<footer class="scenario-footer"><p role="status" data-message>正在載入情境…</p><button type="button" data-delete>刪除</button><button type="button" class="primary" data-save>儲存情境</button><button type="button" data-save-use>儲存並套用</button></footer>';
     const find = sel => page.querySelector(sel), controls = {}, output = {}, switches = {}, marks = {};
     const name = find('[data-name]'), model = find('[data-model]'), material = find('[data-material]'), library = find('[data-library]');
@@ -48,7 +48,7 @@
       local: ['本機', '本機設定：只在你的瀏覽器或我們的後端生效，語音模型看不到。']
     };
     const kinds = { voice: 'api', voice4: 'api', openaiVoice: 'api', detection: 'api', endSensitivity: 'api', prefixMs: 'api',
-      pauseMs: 'api', interruption: 'api', thinking: 'api', thinking4: 'api', openaiBrain: 'api', openaiEffort: 'api', openaiMaxTokens: 'api', openaiWebSearch: 'api', openaiLab: 'api local', resumption: 'api', compression: 'api', startSeconds: 'api',
+      pauseMs: 'api', interruption: 'api', thinking: 'api', thinking4: 'api', geminiWebSearch: 'api', openaiBrain: 'api', openaiEffort: 'api', openaiMaxTokens: 'api', openaiWebSearch: 'api', openaiLab: 'api local', resumption: 'api', compression: 'api', startSeconds: 'api',
       automatic: 'api local', subtitles: 'api local', durationMinutes: 'api local',
       requireMaterial: 'local', materialLimit: 'local', echo: 'local', noiseSuppression: 'local',
       autoGainControl: 'local', reconnects: 'local', timeoutSeconds: 'local', requestsPerMinute: 'local', nudgeMinutes: 'local' };
@@ -257,6 +257,7 @@
       ['automatic', 'detection', 'endSensitivity', 'prefixMs', 'pauseMs', 'interruption', 'resumption', 'compression', 'reconnects', 'startSeconds', 'timeoutSeconds'].forEach(k => { controls[k].closest('label').hidden = openai; });
       controls.thinking.closest('label').hidden = openai || model.value === 'gemini-4-live';
       controls.thinking4.closest('label').hidden = model.value !== 'gemini-4-live';
+      controls.geminiWebSearch.closest('label').hidden = openai;
       ['openaiBrain', 'openaiEffort', 'openaiMaxTokens', 'openaiWebSearch', 'openaiLab', 'openaiOpeningRule', 'waitingRule'].forEach(k => { if (controls[k]) controls[k].closest('label').hidden = !openai; });
       Object.keys(switches).forEach(key => {
         const on = switches[key].checked;

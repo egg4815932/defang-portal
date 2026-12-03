@@ -1,8 +1,10 @@
-/* 外殼只代辦收音與播放；主系統內的 AI 分頁沿用真正的側邊欄。 */
+/* 外殼持有音訊及鏡頭裝置，主系統內的 AI 分頁沿用原有側邊欄。 */
 (function () {
   'use strict';
   const assets = new URL('.', document.currentScript.src);
   let peer, origin, nonce, client, runId = 0, ticketWait = null, recorder = null;
+  let cameraId = 0;
+  const camera = window.DFAICameraDevice(data => client?.videoFrame?.(data), value => send('camera', {cameraId, value}));
   function finalizeRecording(id, bindNonce) {
     if (!recorder) return;
     const rec = recorder; recorder = null;
@@ -43,7 +45,7 @@
     if (client) client.stop();
     finalizeRecording(runId, nonce);
   }
-  function reset() { stop(); peer = null; origin = ''; nonce = ''; client = null; }
+  function reset() { camera.stop(); stop(); peer = null; origin = ''; nonce = ''; client = null; cameraId = 0; }
   window.addEventListener('message', async event => {
     const m = event.data;
     if (!m || !trusted(event)) return;
@@ -55,6 +57,11 @@
     }
     if (m.defang !== 'ai-audio-command' || event.source !== peer || event.origin !== origin || m.nonce !== nonce) return;
     if (m.command === 'reset') { reset(); return; }
+    if (m.command === 'camera-on') {
+      if (!Number.isSafeInteger(m.cameraId) || m.cameraId <= cameraId) return;
+      camera.stop(); cameraId = m.cameraId; camera.start(); return;
+    }
+    if (m.command === 'camera-off') { if (m.cameraId === cameraId) camera.stop(); return; }
     if (m.command === 'devices') {
       const requestNonce = nonce;
       try {
@@ -82,14 +89,16 @@
       return;
     }
     if (m.command === 'start') {
+      if (client?.run || m.testing || m.settings?.provider !== 'gemini') camera.stop();
       stop(); runId = m.runId;
       const id = runId, bindNonce = nonce;
       let begun = false;
       const model = (m.settings && m.settings.model) || '';
       const callbacks = {};
-      ['state', 'device', 'inputLevel', 'inputPCM', 'outputLevel', 'inputState', 'ready', 'ended', 'error', 'text', 'turn', 'activity', 'lab'].forEach(name => {
+      ['state', 'device', 'inputLevel', 'inputPCM', 'outputLevel', 'inputState', 'ready', 'ended', 'error', 'text', 'turn', 'activity', 'lab', 'grounding'].forEach(name => {
         callbacks[name] = value => {
           if (name === 'ended' && !begun) return;
+          if (name === 'ended' && id === runId && bindNonce === nonce) camera.stop();
           if (name === 'state') begun = true;
           // 斷線續接會再收到 ready；已經在錄就沿用同一份，不能換新把前面的丟掉。
           if (name === 'ready' && !recorder && !m.testing && window.DFCallRecorder && id === runId && bindNonce === nonce) {
@@ -129,7 +138,7 @@
     if (m.command === 'ticket' && ticketWait && ticketWait.runId === runId) {
       const waiting = ticketWait; ticketWait = null; clearTimeout(waiting.timer);
       if (m.error) waiting.reject(new Error(m.error)); else waiting.resolve(m.ticket);
-    } else if (m.command === 'stop') stop();
+    } else if (m.command === 'stop') { camera.stop(); stop(); }
     else if (m.command === 'mute') { client.mute(!!m.value); if (recorder) recorder.mute(!!m.value); send('run', { runId, run: snapshot() }); }
     else if (m.command === 'prompt' && typeof m.text === 'string') client.prompt(m.text);
     else if (m.command === 'lab' && typeof m.kind === 'string' && typeof m.text === 'string') {
@@ -140,7 +149,7 @@
     else if (m.command === 'inputBoost' && client.inputBoost) client.inputBoost(m.value);
     else if (m.command === 'manualTurn') { client.manualTurn(); send('run', { runId, run: snapshot() }); }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { camera.stop(); stop(); } });
   window.addEventListener('pagehide', reset);
   const frame = document.querySelector('#appFrameViewport > iframe');
   if (frame) frame.addEventListener('load', reset);
