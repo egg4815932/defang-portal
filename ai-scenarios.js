@@ -16,7 +16,7 @@
       // 情境庫、名稱、模型收成頂端一列工具列，下面全部設定分組卡片依螢幕寬度排成多欄。
       '<div class="scenario-layout"><div class="scenario-toolbar"><label class="tb-library">情境<select data-library aria-label="已儲存的情境"></select></label>' +
       '<label class="tb-name">名稱<input data-name maxlength="80" placeholder="例如：溫柔老師、產品問答"></label>' +
-      '<label class="tb-model">模型<select data-model><option value="gemini-3.8-live">Gemini 3.8 Live</option><option value="gemini-3.8-live-extended-thinking">Gemini 3.8 Extended Thinking</option><option value="gpt-live-1">OpenAI GPT-Live-1</option></select></label>' +
+      '<label class="tb-model">模型<select data-model><option value="gemini-4-live">Gemini 4 Live</option><option value="gemini-3.8-live">Gemini 3.8 Live</option><option value="gemini-3.8-live-extended-thinking">Gemini 3.8 Extended Thinking</option><option value="gpt-live-1.1">OpenAI GPT-Live-1.1</option><option value="gpt-live-1">OpenAI GPT-Live-1</option></select></label>' +
       '<div class="scenario-actions"><button type="button" data-new>＋ 新情境</button><button type="button" data-copy>複製</button><button type="button" data-reload>重新載入</button>' +
       '<details class="scenario-more"><summary>更多</summary><div><p class="note">每個帳號最多 200 個情境。儲存後，設定與教材會跟著帳號，可在手機、電腦使用。</p><button type="button" data-import="chat">匯入原語音對話</button><button type="button" data-import="tutor">匯入原教材陪練</button><button type="button" data-restore>恢復內建情境</button></div></details>' +
       '<label class="field-switch hint-toggle"><input type="checkbox" data-hints>顯示說明</label></div></div>' +
@@ -47,8 +47,8 @@
       prompt: ['指令', '寫進說明書（instructions）：模型讀了會盡量照做，但不保證。不會出現在對話裡。'],
       local: ['本機', '本機設定：只在你的瀏覽器或我們的後端生效，語音模型看不到。']
     };
-    const kinds = { voice: 'api', openaiVoice: 'api', detection: 'api', endSensitivity: 'api', prefixMs: 'api',
-      pauseMs: 'api', interruption: 'api', thinking: 'api', openaiBrain: 'api', openaiEffort: 'api', openaiMaxTokens: 'api', openaiWebSearch: 'api', openaiLab: 'api local', resumption: 'api', compression: 'api', startSeconds: 'api',
+    const kinds = { voice: 'api', voice4: 'api', openaiVoice: 'api', detection: 'api', endSensitivity: 'api', prefixMs: 'api',
+      pauseMs: 'api', interruption: 'api', thinking: 'api', thinking4: 'api', openaiBrain: 'api', openaiEffort: 'api', openaiMaxTokens: 'api', openaiWebSearch: 'api', openaiLab: 'api local', resumption: 'api', compression: 'api', startSeconds: 'api',
       automatic: 'api local', subtitles: 'api local', durationMinutes: 'api local',
       requireMaterial: 'local', materialLimit: 'local', echo: 'local', noiseSuppression: 'local',
       autoGainControl: 'local', reconnects: 'local', timeoutSeconds: 'local', requestsPerMinute: 'local', nudgeMinutes: 'local' };
@@ -71,15 +71,15 @@
         return tag;
       });
     }
-    const notes = new window.DFAIVoiceNotes(hooks.notesRpc, hooks.activity, () => voiceNames());
+    let voiceLibrary;
+    const notes = new window.DFAIVoiceNotes(hooks.notesRpc, hooks.activity, () => { voiceNames(); voiceLibrary?.refresh(); });
     // 使用者取的名字蓋過官方標籤；沒取名就回到官方那一行。
     function voiceNames() {
-      [['voice', ''], ['openaiVoice', 'openai:']].forEach(([key, prefix]) => {
+      [['voice', ''], ['voice4', ''], ['openaiVoice', 'openai:']].forEach(([key, prefix]) => {
         if (!controls[key]) return;
-        const choices = S.fields.find(f => f.key === key).choices;
-        Array.from(controls[key].options).forEach((option, i) => {
+        Array.from(controls[key].options).forEach(option => {
           const name = notes.alias(prefix + option.value);
-          option.text = name ? option.value + ' · ' + name : choices[i][1];
+          option.text = name ? option.value + ' · ' + name : option.dataset.label;
         });
       });
     }
@@ -87,6 +87,23 @@
     const notesBox = document.createElement('details'); notesBox.className = 'voice-notes-box';
     const notesSummary = document.createElement('summary'); notesSummary.textContent = '音色名字與備註';
     notesBox.append(notesSummary, notes.element);
+    const browse = document.createElement('button'); browse.type = 'button'; browse.className = 'voice-browse'; browse.dataset.voiceLibrary = '';
+    function voiceInput() { return S.isOpenAI(model.value) ? controls.openaiVoice : model.value === 'gemini-4-live' ? controls.voice4 : controls.voice; }
+    function catalogOption(id, label) {
+      const select = controls.voice4;
+      const extra = select.querySelector('[data-catalog]');
+      if (extra && extra.value !== id) extra.remove();
+      if (id && !Array.from(select.options).some(o => o.value === id)) {
+        const option = new Option(label || id, id); option.dataset.catalog = ''; option.dataset.label = label || id; select.add(option);
+      }
+    }
+    voiceLibrary = window.DFAIVoiceLibrary(hooks.catalogRpc, notes, (id, label) => {
+      const input = voiceInput();
+      if (input === controls.voice4) catalogOption(id, label);
+      input.value = id; changed();
+    }, () => { notesBox.append(notes.element); updateInstruction(); }, hooks.activity);
+    page.append(voiceLibrary.element);
+    browse.onclick = () => voiceLibrary.open(model.value, voiceInput().value);
     S.fields.forEach(f => {
       if (!groups.has(f.group)) {
         const details = document.createElement('details'); details.className = 'scenario-group';
@@ -120,7 +137,19 @@
       wrap.append(title);
       let input;
       if (f.type === 'select') {
-        input = document.createElement('select'); f.choices.forEach(p => input.add(new Option(p[1], p[0])));
+        input = document.createElement('select');
+        const voiceGroups = new Map();
+        f.choices.forEach(([value, label, gender]) => {
+          const option = new Option(label, value);
+          if (!gender) { input.add(option); return; }
+          option.dataset.label = label;
+          if (!voiceGroups.has(gender)) {
+            const group = document.createElement('optgroup'); group.label = gender;
+            voiceGroups.set(gender, group);
+          }
+          voiceGroups.get(gender).append(option);
+        });
+        ['女聲', '男聲', '男女聲未標示'].forEach(gender => { if (voiceGroups.has(gender)) input.append(voiceGroups.get(gender)); });
       } else if (f.type === 'range') {
         input = document.createElement('input'); input.type = 'range'; input.min = f.min; input.max = f.max; input.step = f.step;
         const number = document.createElement('input'); number.type = 'number'; number.min = f.min; number.max = f.max; number.step = f.step;
@@ -201,7 +230,7 @@
       find('[data-instruction-note]').textContent = '本次模型：' + label(scene.model) +
         '。以下按送出時間列出實際文字；上方欄位可修改或取消送出。{開場白} 會換成完整台詞，不另加開場句或偷偷截字。' + override;
       find('[data-opening-instruction]').textContent = plan.cue || '不送出';
-      const openai = scene.model === 'gpt-live-1';
+      const openai = S.isOpenAI(scene.model);
       const limit = find('[data-opening-limit]');
       limit.textContent = openai && plan.cue ? 'GPT 補送內容：' + S.appendBytes(plan.cue) + ' / 500 位元組（保守長度限制，避免超過 API 上限）。' : '';
       limit.classList.remove('error');
@@ -216,14 +245,18 @@
       find('[data-brain-opening]').textContent = ownBrain ? S.greeting(scene) || '不送出' : '';
     }
     function updateInstruction() {
-      const openai = model.value === 'gpt-live-1';
+      const openai = S.isOpenAI(model.value);
       find('[data-provider-note]').hidden = !openai;
-      controls.voice.closest('label').hidden = openai;
+      controls.voice.closest('label').hidden = openai || model.value === 'gemini-4-live';
+      controls.voice4.closest('label').hidden = true;
       controls.openaiVoice.closest('label').hidden = !openai;
-      const activeVoice = openai ? controls.openaiVoice : controls.voice;
-      activeVoice.closest('label').after(notesBox);
-      notes.select((openai ? 'openai:' : '') + activeVoice.value);
-      ['automatic', 'detection', 'endSensitivity', 'prefixMs', 'pauseMs', 'interruption', 'thinking', 'resumption', 'compression', 'reconnects', 'startSeconds', 'timeoutSeconds'].forEach(k => { controls[k].closest('label').hidden = openai; });
+      const activeVoice = voiceInput();
+      activeVoice.closest('label').after(browse, notesBox);
+      browse.textContent = '挑選與試聽音色 · ' + (notes.alias((openai ? 'openai:' : '') + activeVoice.value) || activeVoice.selectedOptions[0]?.text.split(' · ')[0] || activeVoice.value);
+      if (!voiceLibrary.element.open) notes.select((openai ? 'openai:' : '') + activeVoice.value);
+      ['automatic', 'detection', 'endSensitivity', 'prefixMs', 'pauseMs', 'interruption', 'resumption', 'compression', 'reconnects', 'startSeconds', 'timeoutSeconds'].forEach(k => { controls[k].closest('label').hidden = openai; });
+      controls.thinking.closest('label').hidden = openai || model.value === 'gemini-4-live';
+      controls.thinking4.closest('label').hidden = model.value !== 'gemini-4-live';
       ['openaiBrain', 'openaiEffort', 'openaiMaxTokens', 'openaiWebSearch', 'openaiLab', 'openaiOpeningRule', 'waitingRule'].forEach(k => { if (controls[k]) controls[k].closest('label').hidden = !openai; });
       Object.keys(switches).forEach(key => {
         const on = switches[key].checked;
@@ -250,6 +283,7 @@
     function fill(scene, id, rev) {
       access.select(id);
       name.value = scene.name; model.value = scene.model; material.value = scene.material;
+      catalogOption(scene.settings.voice4);
       S.fields.forEach(f => { controls[f.key].value = scene.settings[f.key]; if (output[f.key]) output[f.key].value = scene.settings[f.key]; });
       Object.keys(switches).forEach(key => { switches[key].checked = (scene.off || []).indexOf(key) < 0; });
       editingId = id || ''; revision = rev || 0; dirty = false;
@@ -267,6 +301,7 @@
       [selector, library].forEach(el => { el.replaceChildren(); all().filter(item => el !== library || !item.shared).forEach(item => el.add(new Option(item.scene.name + (item.shared ? ' · 剩餘 ' + item.remaining + ' 次' : item.id.startsWith('builtin-') ? ' · 內建' : ''), item.id))); });
       selector.value = selectedId; library.value = viewingId || editingId || selectedId;
       callModel.value = current() ? current().scene.model : general.model;
+      picker.classList.toggle('editable-model', !!current() && !current().shared);
       callModel.disabled = busy || loading || !current() || !!current().shared;
       describe();
       if (hooks.change) hooks.change(current() ? current().scene : general);
@@ -275,7 +310,7 @@
       const item = current();
       if (!item) { info.textContent = ''; return; }
       info.textContent = current().scene.name + ' · ' + (current().scene.material ? '含教材' : '無教材') + ' · ' +
-        (callModel.value === 'gpt-live-1' ? 'GPT-Live：聲音與教材送至 OpenAI；US$0.05／分鐘，推理另計；自動接話與插話' : 'Gemini：聲音與教材送至 Google');
+        (S.isOpenAI(callModel.value) ? 'GPT-Live：聲音與教材送至 OpenAI；US$0.05／分鐘，推理另計；自動接話與插話' : 'Gemini：聲音與教材送至 Google');
     }
     callModel.onchange = () => { describe(); updateInstruction(); hooks.change(S.normalize(Object.assign({}, current().scene, { model: callModel.value }))); hooks.activity(); };
     function lock(value) {
@@ -365,8 +400,8 @@
       get loading() { return loading; },
       edit: () => { notes.load(); if (!dirty) { const item = viewing(); if (item) show(item); } },
       lock: value => { busy = value; selector.disabled = busy || loading; callModel.disabled = busy || loading || !current() || !!current().shared; },
-      reset: () => { generation++; notes.reset(); items = []; hidden = []; allowBuiltins = true; selectedId = builtins[0].id; viewingId = selectedId; loaded = false; loading = false; dirty = false; choices(); fill(general); lock(false); },
-      close: () => { /* 草稿留在本頁記憶體，登出 reset 才清除。 */ }
+      reset: () => { generation++; voiceLibrary.reset(); notes.reset(); items = []; hidden = []; allowBuiltins = true; selectedId = builtins[0].id; viewingId = selectedId; loaded = false; loading = false; dirty = false; choices(); fill(general); lock(false); },
+      close: () => voiceLibrary.close()
     };
   };
 })();

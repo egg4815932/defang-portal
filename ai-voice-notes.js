@@ -62,7 +62,7 @@
     find('[data-note-reload]').onclick = () => { activity(); load(true); };
     select(voice);
     return { element, select, load, lock: value => { locked = value; controls(); },
-      alias: key => original(key).alias,
+      alias: key => original(key).alias, annotation: key => drafts[key] || original(key),
       reset: () => { generation++; saved = {}; drafts = {}; loaded = false; pending = false; locked = false; select('Kore'); renamed(); } };
   };
 })();

@@ -246,7 +246,9 @@
       });
       const status = message.interactionStatus || content.interactionStatus;
       if (status === 'IN_PROGRESS') this.emit('state', 'AI 正在思考…你仍然可以說話');
-      if (status === 'IDLE' || (content.turnComplete && run.ticket.model === 'gemini-3.8-live')) {
+      const fastTurn = run.ticket.model === 'gemini-3.8-live' ||
+        (run.ticket.model === 'gemini-4-live' && (run.ticket.setup?.generationConfig?.thinkingConfig?.thinkingLevel || 'MINIMAL') === 'MINIMAL');
+      if (status === 'IDLE' || (content.turnComplete && fastTurn && status !== 'IN_PROGRESS')) {
         this.emit('state', run.muted ? '麥克風已靜音' : '已連線，可以繼續說話');
       }
       if (content.turnComplete) this.emit('turn');

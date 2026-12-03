@@ -12,6 +12,7 @@ var DFAISchema = (function () {
     fields.push({ key: key, label: label, group: group, type: 'text', value: value, max: max || 2000, hint: hint || '文字指令：引導 AI，不是硬性開關。取消右邊的勾選就不送這段。' });
   }
   var onoff = [['on', '開啟'], ['off', '關閉']];
+  function isOpenAI(model) { return model === 'gpt-live-1' || model === 'gpt-live-1.1'; }
   // 開場白是 AI 要說的台詞。舊預設是使用者口吻，AI 照說會變成「我已準備好」，載入時換成新預設。
   var OPENING = '嗨，我準備好了，我們開始吧！', OLD_OPENING = '我已準備好，請依照設定的教學方式開始。';
   // Google 官方 Gemini TTS 性別分類與 Live API 音色特色，核對於 2026-09-20。
@@ -27,8 +28,14 @@ var DFAISchema = (function () {
     ['Achird','男聲','親切'], ['Zubenelgenubi','男聲','輕鬆'], ['Vindemiatrix','女聲','溫柔'],
     ['Sadachbia','男聲','有活力'], ['Sadaltager','男聲','博學感'], ['Sulafat','女聲','溫暖']
   ];
-  choice('voice', '音色', '模型與聲音', voices.map(function (v) { return [v[0], v.join(' · ')]; }), 'Kore', '男聲／女聲與特色依 Google 官方分類，實際表現也會受語言、指令影響。');
-  // OpenAI Live 官方表的聲音呈現與地域風格，2026-09-20；未公布者不憑名稱猜測。
+  function voiceChoice(v) { return [v[0], v.join(' · '), v[1]]; }
+  choice('voice', '音色', '模型與聲音', voices.map(voiceChoice), 'Kore', '男聲／女聲與特色依 Google 官方分類，實際表現也會受語言、指令影響。');
+  choice('voice4', 'Gemini 4 音色', '模型與聲音', voices.map(voiceChoice), 'Kore', '開啟音色庫可搜尋完整清單與試聽。');
+  function validVoiceId(id) {
+    return typeof id === 'string' && id.length > 0 && id.length <= 256 && id.trim() === id &&
+      !/[\x00-\x1f\x7f]/.test(id) && !/^openai:/i.test(id) && !Object.prototype.hasOwnProperty.call(Object.prototype, id);
+  }
+  // OpenAI Live 官方表的聲音呈現與地域風格，2026-12-03。
   var openaiVoices = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'].map(function (v) {
     return [v, '男女聲未標示', '風格未標示'];
   }).concat([
@@ -37,9 +44,17 @@ var DFAISchema = (function () {
     ['stone', '男聲', '愛爾蘭英語口音'], ['gleam', '女聲', '北美英語口音'],
     ['meridian', '男聲', '北美英語口音'], ['bossa', '女聲', '巴西葡萄牙語口音'],
     ['tempo', '男聲', '巴西葡萄牙語口音'], ['beacon', '男聲', '菲律賓英語口音'],
-    ['delta', '女聲', '美國南方英語口音'], ['cinder', '男聲', '美國南方英語口音']
+    ['delta', '女聲', '美國南方英語口音'], ['cinder', '男聲', '美國南方英語口音'],
+    ['pearl', '女聲', '澳洲英語口音'], ['halo', '女聲', '英國英語口音'],
+    ['calandria', '女聲', '阿根廷西班牙語口音'], ['compas', '男聲', '阿根廷西班牙語口音'],
+    ['hornero', '男聲', '阿根廷西班牙語口音'], ['luciernaga', '女聲', '墨西哥西班牙語口音'],
+    ['destello', '男聲', '墨西哥西班牙語口音'], ['nuri', '女聲', '德語'],
+    ['juni', '女聲', '德語'], ['flitz', '男聲', '德語'],
+    ['brise', '女聲', '法語'], ['sillage', '男聲', '法語'],
+    ['nira', '女聲', '印地語'], ['harema', '女聲', '日語'],
+    ['shida', '男聲', '日語'], ['noeul', '女聲', '韓語']
   ]);
-  choice('openaiVoice', 'GPT-Live 音色', '模型與聲音', openaiVoices.map(function (v) { return [v[0], v.join(' · ')]; }), 'marin', '依 OpenAI 官方聲音呈現與口音標示；未標示代表官方未公布。溫柔、活潑等聽感可記在下方備註，中文表現請以試聽為準。Maple 是 ChatGPT 原生音色，目前不在 GPT-Live API 公開名單中。');
+  choice('openaiVoice', 'GPT-Live 音色', '模型與聲音', openaiVoices.map(voiceChoice), 'marin', '音色依 OpenAI 官方資料分組。語言和口音描述聲音風格，中文聽感可記在下方備註。');
   range('pacePercent', '說話速度偏好', '說話風格', 50, 150, 5, 100, '%', '100% 是自然速度；寫進指令，不是播放器倍速。');
   text('roleRule', '角色', '說話風格', '以耐心老師的方式，用簡單例子引導理解。');
   range('sentences', '每次回答目標句數', '說話風格', 1, 20, 1, 3, '句', '文字指令：不是說到句數就切斷。');
@@ -68,15 +83,16 @@ var DFAISchema = (function () {
   text('listeningRule', '聽不清楚時的規則', '收音與接話', '只有背景雜音、呼吸、敲鍵盤或短暫安靜時，等待使用者說話，不要為此要求重說。能理解問題就直接回答，不要求整句重講。若只有一部分不清楚，只簡短確認那一部分；整句都無法辨識時，才請重說一次。');
   choice('subtitles', '文字字幕', '模型與聲音', [['both', '雙方'], ['user', '只有我'], ['model', '只有 AI'], ['off', '關閉']], 'both');
   choice('thinking', '思考深度', '模型與聲音', [['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']], 'LOW', '只適用 Extended Thinking。');
+  choice('thinking4', '思考深度', '模型與聲音', [['MINIMAL', '快速回應'], ['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']], 'MINIMAL', 'Gemini 4 Live 預設快速回應。需要多想幾步時，可以提高深度。');
   // GPT-Live 專用：luna 的思考檔位與單次回答上限；兩項都在 delegation.responses 裡生效。
   // 這幾格設定的是大腦：語音層只負責聽與說，推理都在這裡。
   // OpenAI 的大腦由 OpenAI 自己接（responses delegation）；Gemini 的要我們自己接（client delegation）。
   var geminiBrains = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-  choice('openaiBrain', '大腦模型', '模型與聲音', [['gpt-6-luna', 'Luna 6 · 快又便宜（2026/9 新版）'], ['gpt-6-sol', 'Sol 6 · 更聰明、少犯錯'], ['gpt-6-astra', 'Astra · 旗艦推理，語音會變慢'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite · 走你的 Google 額度'], ['gemini-3.8-flash', 'Gemini 3.8 Flash · 走你的 Google 額度']], 'gpt-6-luna', '只適用 GPT-Live-1。一通 10 分鐘的大腦費用約 Luna 6 US$0.015、Sol 6 約 US$0.30、Astra US$1.30；語音層另計 US$0.05／分鐘。Astra 沒有「不思考」檔位。選 Gemini 時改由我們自己接大腦：思考程度不適用、字幕必須設為「雙方」，回話也會比 OpenAI 慢一點。');
-  choice('openaiEffort', '大腦思考程度', '模型與聲音', [['none', '不思考（最快）'], ['low', '低'], ['medium', '中（預設）'], ['high', '高'], ['xhigh', '很高'], ['max', '最高']], 'medium', '只適用 GPT-Live-1。思考用掉的 token 也算進下方的回答長度上限；xhigh 與 max 在語音對話會明顯延遲。');
-  range('openaiMaxTokens', '大腦回答長度上限', '模型與聲音', 256, 4096, 256, 512, 'token', '只適用 GPT-Live-1。含思考 token；512 約 350～450 個中文字。');
-  choice('openaiWebSearch', '大腦網路搜尋', '模型與聲音', onoff, 'on', '只適用 GPT-Live-1。開啟後遇到教材沒有的問題可即時查網路：OpenAI 大腦每次搜尋約 US$0.01，Gemini 大腦改用 Google 搜尋接地、費用依你的 Google 方案。真的查了的時候畫面會說一聲。網路資料不等於公司規定。');
-  choice('openaiLab', '實驗面板', '連線（進階）', onoff, 'off', '只適用 GPT-Live-1，開發測試用，平常請關閉。開啟後通話頁右上角多一個「實驗」按鈕，可在通話中手動送：加規則、安靜補資料、給它講（會改寫）、偷問大腦（Gemini 大腦不能用），並顯示上下文用量。改設定（session.update）永遠不開。');
+  choice('openaiBrain', '大腦模型', '模型與聲音', [['gpt-6-luna', 'Luna 6 · 快又便宜（2026/9 新版）'], ['gpt-6-sol', 'Sol 6 · 更聰明、少犯錯'], ['gpt-6-astra', 'Astra · 旗艦推理，語音會變慢'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash Lite · 走你的 Google 額度'], ['gemini-3.8-flash', 'Gemini 3.8 Flash · 走你的 Google 額度']], 'gpt-6-luna', '適用 GPT-Live 系列。一通 10 分鐘的大腦費用約 Luna 6 US$0.015、Sol 6 約 US$0.30、Astra US$1.30；語音層另計 US$0.05／分鐘。Astra 沒有「不思考」檔位。選 Gemini 時改由我們自己接大腦：思考程度不適用、字幕必須設為「雙方」，回話也會比 OpenAI 慢一點。');
+  choice('openaiEffort', '大腦思考程度', '模型與聲音', [['none', '不思考（最快）'], ['low', '低'], ['medium', '中（預設）'], ['high', '高'], ['xhigh', '很高'], ['max', '最高']], 'medium', '適用 GPT-Live 系列。思考用掉的 token 也算進下方的回答長度上限；xhigh 與 max 在語音對話會明顯延遲。');
+  range('openaiMaxTokens', '大腦回答長度上限', '模型與聲音', 256, 4096, 256, 512, 'token', '適用 GPT-Live 系列。含思考 token；512 約 350～450 個中文字。');
+  choice('openaiWebSearch', '大腦網路搜尋', '模型與聲音', onoff, 'on', '適用 GPT-Live 系列。開啟後遇到教材沒有的問題可即時查網路：OpenAI 大腦每次搜尋約 US$0.01，Gemini 大腦改用 Google 搜尋接地、費用依你的 Google 方案。真的查了的時候畫面會說一聲。網路資料不等於公司規定。');
+  choice('openaiLab', '實驗面板', '連線（進階）', onoff, 'off', '適用 GPT-Live 系列，開發測試用，平常請關閉。開啟後通話頁右上角多一個「實驗」按鈕，可在通話中手動送：加規則、安靜補資料、給它講（會改寫）、偷問大腦（Gemini 大腦不能用），並顯示上下文用量。改設定（session.update）永遠不開。');
   choice('resumption', '斷線接回原對話', '連線（進階）', onoff, 'on');
   choice('compression', '長對話自動整理', '連線（進階）', onoff, 'on', '開啟後由 API 使用預設整理門檻。');
   range('reconnects', '最多重連次數', '連線（進階）', 0, 5, 1, 2, '次');
@@ -98,7 +114,7 @@ var DFAISchema = (function () {
     var out = { version: 1, name: str(raw.name, '新情境', 80, '名稱'), model: raw.model || 'gemini-3.8-live',
       material: str(raw.material, '', 12000, '教材'), settings: {} };
     if (!out.name) throw new Error('請填情境名稱');
-    if (['gemini-3.8-live', 'gemini-3.8-live-extended-thinking', 'gpt-live-1'].indexOf(out.model) < 0) throw new Error('不支援此模型');
+    if (!isOpenAI(out.model) && ['gemini-4-live', 'gemini-3.8-live', 'gemini-3.8-live-extended-thinking'].indexOf(out.model) < 0) throw new Error('不支援此模型');
     var input = raw.settings === undefined ? {} : raw.settings;
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('情境設定格式不正確');
     // 舊情境存的 5.6 Luna／Terra 自動升級成 6 Luna／6 Sol。
@@ -107,7 +123,10 @@ var DFAISchema = (function () {
     if (input.openaiBrain === 'gpt-5.6-terra') input = Object.assign({}, input, { openaiBrain: 'gpt-6-sol' });
     fields.forEach(function (f) {
       var v = input[f.key] === undefined ? f.value : input[f.key];
-      if (f.type === 'range') {
+      if (f.key === 'voice4') {
+        if (input.voice4 === undefined && input.voice) v = input.voice;
+        if (!validVoiceId(v)) throw new Error('Gemini 4 音色無效');
+      } else if (f.type === 'range') {
         if (typeof v !== 'number' || !isFinite(v) || v < f.min || v > f.max || Math.abs((v - f.min) / f.step - Math.round((v - f.min) / f.step)) > 0.0001) throw new Error(f.label + '超出可用範圍');
       } else if (f.type === 'select') {
         if (!f.choices.some(function (p) { return p[0] === v; })) throw new Error(f.label + '選項無效');
@@ -185,13 +204,13 @@ var DFAISchema = (function () {
   }
   function validateOpening(scene) {
     // 只在開始通話時驗證，不讓舊的長開場情境無法載入／編輯。
-    if (scene.model === 'gpt-live-1' && appendBytes(delivery(scene).cue) > 500) {
+    if (isOpenAI(scene.model) && appendBytes(delivery(scene).cue) > 500) {
       throw new Error('GPT 接通補送指令太長，請在 AI 語音設定縮短這格，或移除 {開場白} 改寫成「依設定的開場白」。內容不會自動截短。');
     }
   }
   // 真正送到語音模型的那一份：後端固定補的段落也列在這裡，設定頁預覽與 GAS 共用同一個來源。
   function delivery(scene) {
-    var s = scene.settings, off = scene.off || [], openai = scene.model === 'gpt-live-1';
+    var s = scene.settings, off = scene.off || [], openai = isOpenAI(scene.model);
     // 自動開場與開場白各自有勾勾，少一個就沒有開場白可送。
     var cue = greeting(scene);
     var parts = [{ text: instruction(scene), fixed: false }];
@@ -208,5 +227,5 @@ var DFAISchema = (function () {
       cue: start
     };
   }
-  return { fields: fields, voices: voices, openaiVoices: openaiVoices, geminiBrains: geminiBrains, normalize: normalize, instruction: instruction, delivery: delivery, greeting: greeting, appendBytes: appendBytes, validateOpening: validateOpening, defaults: defaults, migrate: migrate };
+  return { fields: fields, voices: voices, openaiVoices: openaiVoices, validVoiceId: validVoiceId, isOpenAI: isOpenAI, geminiBrains: geminiBrains, normalize: normalize, instruction: instruction, delivery: delivery, greeting: greeting, appendBytes: appendBytes, validateOpening: validateOpening, defaults: defaults, migrate: migrate };
 })();

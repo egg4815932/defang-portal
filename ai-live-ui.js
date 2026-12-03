@@ -16,7 +16,7 @@
   compactCss.rel = 'stylesheet'; compactCss.href = new URL('ai-live-compact.css?v=20260922-3', assetBase).href;
   shadow.appendChild(compactCss);
   const scenarioCss = document.createElement('link');
-  scenarioCss.rel = 'stylesheet'; scenarioCss.href = new URL('ai-scenarios.css?v=20261014-3', assetBase).href;
+  scenarioCss.rel = 'stylesheet'; scenarioCss.href = new URL('ai-scenarios.css?v=20261203-1', assetBase).href;
   shadow.appendChild(scenarioCss);
   if (embedded) {
     const embeddedCss = document.createElement('link'); embeddedCss.rel = 'stylesheet';
@@ -141,6 +141,7 @@
     if (message) status(view, message);
   }
   function close() {
+    scenarios.close();
     openSequence++;
     if (current) end(current, '通話已結束');
     current = null;
@@ -175,9 +176,9 @@
     page.innerHTML = '<header><button type="button" data-close>← 返回系統</button><div><h1>' +
       (tutor ? 'AI 語音設定' : 'AI情境模擬') + '</h1><p class="sub">' +
       (tutor ? '貼上教材，一起弄懂，再練習說出答案。' : '像打電話一樣，直接說出你想問的事。') +
-      '</p></div></header><div class="model-row"><label for="model-' + mode + '">Gemini 3.8</label>' +
-      '<select id="model-' + mode + '"><option value="gemini-3.8-live">一般版（Live）</option>' +
-      '<option value="gemini-3.8-live-extended-thinking">Extended Thinking</option><option value="gpt-live-1">GPT-Live-1</option></select>' +
+      '</p></div></header><div class="model-row"><label for="model-' + mode + '">模型</label>' +
+      '<select id="model-' + mode + '"><option value="gemini-3.8-live">Gemini 3.8 Live</option><option value="gemini-4-live">Gemini 4 Live</option>' +
+      '<option value="gemini-3.8-live-extended-thinking">Gemini 3.8 Extended Thinking</option><option value="gpt-live-1.1">GPT-Live-1.1</option><option value="gpt-live-1">GPT-Live-1</option></select>' +
       '<button type="button" data-settings>對話設定</button>' +
       '<span class="note">切換模型後，按開始建立新對話。</span></div><div class="workspace">' +
       (tutor ? '<aside class="material"><h2><label for="material-tutor">這次要練習的教材</label></h2>' +
@@ -306,7 +307,7 @@
       catch (error) { status(view, error.message, true); return; }
       if (scene.settings.requireMaterial === 'on' && !scene.material) { status(view, '此情境需要教材，請到情境設定加入並儲存', true); return; }
       if (!view.settings.valid()) return;
-      view.sessionSettings = Object.assign({}, scene.settings, { provider: scene.model === 'gpt-live-1' ? 'openai' : 'gemini', model: scene.model });
+      view.sessionSettings = Object.assign({}, scene.settings, { provider: window.DFAISchema.isOpenAI(scene.model) ? 'openai' : 'gemini', model: scene.model });
       // Gemini 送完整開場導演稿；GPT-Live 的導演稿已在建立指令，只補短觸發訊息，沒打勾時 delivery 回 none。
       // turn＝Gemini 當成一句話送進去；system＝GPT-Live：官方說開場寫在建立指令裡不會讓它先開口，要接通後再插一句應用指令。
       const delivered = window.DFAISchema.delivery(scene), opening = delivered.opening;
@@ -318,7 +319,7 @@
         ? { at: scene.settings.nudgeMinutes * 60000, text: nudgeText } : null;
       view.sessionSettings.nudgeReady = !!view.sessionNudge || opening === 'system';
       // 實驗面板：要跟後端 openaiLab 開的白名單一致。
-      view.sessionSettings.labReady = scene.model === 'gpt-live-1' && scene.settings.openaiLab === 'on';
+      view.sessionSettings.labReady = window.DFAISchema.isOpenAI(scene.model) && scene.settings.openaiLab === 'on';
       if (view.lab) view.lab.session(view.sessionSettings.labReady, window.DFAISchema.geminiBrains.indexOf(scene.settings.openaiBrain) >= 0);
       view.callLimitMs = scene.settings.durationMinutes * 60000;
       view.callStartedAt = 0; view.nudgeSentAt = 0;
@@ -332,7 +333,7 @@
       controls(view, true, false);
       activity();
       await view.client.start(async extra => {
-        const result = await (scene.model === 'gpt-live-1' ? ticket(Object.assign({}, options, extra), 'ai-openai-session') : ticket(options));
+        const result = await (window.DFAISchema.isOpenAI(scene.model) ? ticket(Object.assign({}, options, extra), 'ai-openai-session') : ticket(options));
         if (view.version === version) {
           scenarios.consumed(result);
           if (result.expiresAt) { view.callStartedAt = Date.now(); view.callLimitMs = Math.max(0, result.expiresAt - Date.now()); }
@@ -384,7 +385,7 @@
     controls(view, false, false);
     return view;
   }
-  const scenarios = new window.DFAIScenarios({ rpc: options => ticket(options, 'ai-live-scenarios'), notesRpc: options => ticket(options, 'ai-live-voice-notes'), accessRpc: options => ticket(options, 'ai-scenario-access'), activity: activity,
+  const scenarios = new window.DFAIScenarios({ rpc: options => ticket(options, 'ai-live-scenarios'), notesRpc: options => ticket(options, 'ai-live-voice-notes'), catalogRpc: options => ticket(options, 'ai-voice-library'), accessRpc: options => ticket(options, 'ai-scenario-access'), activity: activity,
     use: () => switchView('chat'), change: scene => {
       if (views.chat) {
         views.chat.model.value = scene.model;
@@ -397,6 +398,7 @@
   shadow.appendChild(scenarios.page);
   scenarios.page.querySelector('[data-close]').onclick = close;
   function switchView(mode) {
+    scenarios.close();
     if (current) {
       end(current);
       if (current.client) { current.capture.clear(); current.compact.close(); current.settings.close(); }

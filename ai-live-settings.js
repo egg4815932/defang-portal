@@ -17,6 +17,7 @@
     ['pace', '語速', [['slow', '慢一點'], ['normal', '自然'], ['fast', '快一點']]],
     ['length', '回答長短', [['brief', '簡短 · 兩三句'], ['balanced', '適中 · 重點加例子'], ['detailed', '詳細 · 分段解釋']]],
     ['thinking', '思考深度', [['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']]],
+    ['thinking4', '思考深度', [['MINIMAL', '快速回應'], ['LOW', '低'], ['MEDIUM', '中'], ['HIGH', '高']]],
     ['detection', '說話偵測', [['noise-resistant', '抗雜音優先（預設）'], ['sensitive', '輕聲優先 · 較容易觸發']]],
     ['echo', '回音消除', [['on', '開啟（建議）'], ['off', '關閉 · 麥克風也可能收到喇叭聲']]],
     ['pause', '停頓多久才接話', [['auto', '建議 · 等 1.2 秒'], ['300', '0.3 秒 · 容易在停頓時接話'], ['700', '0.7 秒'], ['1200', '1.2 秒'], ['1800', '1.8 秒 · 多等我一下']]],
@@ -25,7 +26,7 @@
     ['teaching', '教學方式', [['ask', '先問我要講解或練習'], ['explain', '先講解，再確認理解'], ['quiz', '先出題，回答後講解'], ['hint', '先出題，答錯先給提示']]]
   ];
   const defaults = { voice: 'Kore', language: 'zh-TW', role: 'assistant', tone: 'natural', pace: 'normal',
-    length: 'brief', thinking: 'LOW', pause: 'auto', detection: 'noise-resistant', echo: 'on', interruption: 'on', subtitles: 'both', teaching: 'ask', customLanguage: '', accent: '' };
+    length: 'brief', thinking: 'LOW', thinking4: 'MINIMAL', pause: 'auto', detection: 'noise-resistant', echo: 'on', interruption: 'on', subtitles: 'both', teaching: 'ask', customLanguage: '', accent: '' };
   window.DFAISettings = function (mode, model) {
     const storageKey = 'defang.ai.settings.v1.' + mode;
     const values = Object.assign({}, defaults);
@@ -40,7 +41,7 @@
           if (typeof saved.settings[key] === 'string' && saved.settings[key].length <= 60 && !/[\r\n\x00-\x1f]/.test(saved.settings[key])) values[key] = saved.settings[key];
         });
         if (values.language === 'custom' && !values.customLanguage.trim()) values.language = 'zh-TW';
-        if (['gemini-3.8-live', 'gemini-3.8-live-extended-thinking'].includes(saved.model)) model.value = saved.model;
+        if (['gemini-4-live', 'gemini-3.8-live', 'gemini-3.8-live-extended-thinking'].includes(saved.model)) model.value = saved.model;
       }
     } catch (error) {}
     const dialog = document.createElement('dialog');
@@ -51,7 +52,7 @@
       '<p class="note" data-settings-note>這個介面會記住你的選擇，下次開始對話時生效。</p>' +
       '<div class="settings-scroll"><fieldset><legend>聲音與對話偏好</legend><div class="settings-grid"></div>' +
       '<p class="note">語言、口音、語氣、語速與教學方式會引導 AI 回應，實際表現可能略有不同。語速不是固定倍速。</p>' +
-      '<p class="note">思考深度只適用 Extended Thinking；越高可能等越久。接話時間是停頓判定，不是保證的回應速度。</p>' +
+      '<p class="note">Gemini 4 Live 和 Gemini 3.8 Extended Thinking 可以調整思考深度。深度越高，回應可能越慢。</p>' +
       '<p class="note">雜音常打斷 AI，先用「抗雜音優先」。輕聲說話常沒被接住，可試「輕聲優先」，但也較容易被雜音觸發。完全不想被打斷，可關閉「我說話時打斷 AI」。</p>' +
       '<button type="button" data-defaults>還原這個介面的預設</button></fieldset></div>' +
       '<p class="note settings-storage" role="status">設定保存在這個瀏覽器；不保存教材與對話。</p>';
@@ -83,6 +84,8 @@
       return settings;
     }
     function sync() {
+      inputs.thinking4.parentElement.hidden = model.value !== 'gemini-4-live';
+      inputs.thinking.parentElement.hidden = model.value === 'gemini-4-live';
       inputs.thinking.disabled = active || model.value !== 'gemini-3.8-live-extended-thinking';
       inputs.thinking.parentElement.title = model.value === 'gemini-3.8-live' ? '請先選擇 Extended Thinking' : '';
       inputs.customLanguage.parentElement.hidden = inputs.language.value !== 'custom';
