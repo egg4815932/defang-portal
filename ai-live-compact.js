@@ -72,7 +72,9 @@
     notes[0].textContent = '最多 15 秒 · 僅此頁暫存'; notes[1].textContent = '原音量播放 · 關閉頁面即清除';
     audioDialog.addEventListener('close', () => view.capture.audio.pause());
     const audioButton = document.createElement('button'); audioButton.type = 'button'; audioButton.dataset.audioTools = '';
-    action(audioButton, 'settings', '收音與鏡頭設定'); audioButton.onclick = () => open(audioDialog);
+    action(audioButton, 'settings', '收音與鏡頭設定'); audioButton.onclick = () => {
+      open(audioDialog); view.camera.loadDevices();
+    };
     view.camera = window.DFAICameraPanel(view, audioDialog, audioButton);
     function health() {
       audioButton.classList.toggle('warning', view.feedback.health.classList.contains('warning'));

@@ -13,7 +13,7 @@
   css.href = new URL('ai-live.css?v=20260922-3', assetBase).href;
   shadow.appendChild(css);
   const compactCss = document.createElement('link');
-  compactCss.rel = 'stylesheet'; compactCss.href = new URL('ai-live-compact.css?v=20261203-2', assetBase).href;
+  compactCss.rel = 'stylesheet'; compactCss.href = new URL('ai-live-compact.css?v=20261203-4', assetBase).href;
   shadow.appendChild(compactCss);
   const scenarioCss = document.createElement('link');
   scenarioCss.rel = 'stylesheet'; scenarioCss.href = new URL('ai-scenarios.css?v=20261203-1', assetBase).href;

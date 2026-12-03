@@ -59,14 +59,15 @@
     if (m.command === 'reset') { reset(); return; }
     if (m.command === 'camera-on') {
       if (!Number.isSafeInteger(m.cameraId) || m.cameraId <= cameraId) return;
-      camera.stop(); cameraId = m.cameraId; camera.start(); return;
+      camera.stop(); cameraId = m.cameraId; camera.start(typeof m.deviceId === 'string' ? m.deviceId : ''); return;
     }
     if (m.command === 'camera-off') { if (m.cameraId === cameraId) camera.stop(); return; }
     if (m.command === 'devices') {
       const requestNonce = nonce;
       try {
         const devices = navigator.mediaDevices && navigator.mediaDevices.enumerateDevices ? await navigator.mediaDevices.enumerateDevices() : [];
-        if (nonce === requestNonce) send('devices', { requestId: m.requestId, devices: devices.filter(d => d.kind === 'audioinput').map(d => ({ kind: d.kind, label: d.label, deviceId: d.deviceId })) });
+        const kind = m.kind === 'videoinput' ? 'videoinput' : 'audioinput';
+        if (nonce === requestNonce) send('devices', { requestId: m.requestId, devices: devices.filter(d => d.kind === kind).map(d => ({ kind: d.kind, label: d.label, deviceId: d.deviceId })) });
       } catch (error) { if (nonce === requestNonce) send('devices', { requestId: m.requestId, devices: [] }); }
       return;
     }

@@ -8,9 +8,10 @@
   const prefRequests = new Map();
   let cameraId = 0, cameraUpdate;
   window.DFAIProxyCamera = update => ({
-    start() {
+    list() { return requestDevices('videoinput'); },
+    start(deviceId) {
       cameraUpdate = update;
-      try { bridge.audio({command:'camera-on', cameraId:++cameraId}); }
+      try { bridge.audio({command:'camera-on', cameraId:++cameraId, deviceId}); }
       catch (error) { cameraUpdate = null; update({state:'off', message:error.message}); }
     },
     stop() {
@@ -119,11 +120,14 @@
       if (client.resolveStart) { client.resolveStart(m.ok); client.resolveStart = null; }
     } else if (m.type === 'callback' && client.callbacks[m.name]) client.callbacks[m.name](m.value);
   });
-  window.DFAIAudioDevices = () => new Promise(resolve => {
-    const requestId = String(++sequence);
-    const timer = setTimeout(() => { devices.delete(requestId); resolve([]); }, 5000);
-    devices.set(requestId, { resolve, timer }); bridge.audio({ command: 'devices', requestId });
-  });
+  function requestDevices(kind) {
+    return new Promise(resolve => {
+      const requestId = String(++sequence);
+      const timer = setTimeout(() => { devices.delete(requestId); resolve([]); }, 5000);
+      devices.set(requestId, { resolve, timer }); bridge.audio({ command: 'devices', kind, requestId });
+    });
+  }
+  window.DFAIAudioDevices = () => requestDevices('audioinput');
   // 滑桿記憶存在外殼（App 本體），外殼沒回應就當作沒存過。
   window.DFAIAudioPrefs = {
     load: () => new Promise(resolve => {
