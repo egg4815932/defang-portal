@@ -76,6 +76,7 @@
   }
   function controls(view, active, ready) {
     view.busy = active;
+    if (!active && view.lab) view.lab.session(false);
     view.start.hidden = active;
     view.stop.hidden = !active;
     view.mute.hidden = !active;
@@ -310,6 +311,11 @@
       turn: () => { view.lines = {}; },
       ready: info => {
         if (!view.callStartedAt) view.callStartedAt = Date.now();
+        if (view.lab && !info.resumed) {
+          const settings = view.sessionSettings, gemini = settings.provider === 'gemini';
+          view.lab.session(gemini ? info.labEnabled === true : settings.labReady,
+            !gemini && window.DFAISchema.geminiBrains.includes(settings.openaiBrain), settings.model);
+        }
         controls(view, true, true);
         view.client.volume(volumePercent / 100);
         if (!info.resumed && view.sessionGreeting) view.client.prompt(view.sessionGreeting);
@@ -348,7 +354,6 @@
       view.sessionSettings.nudgeReady = !!view.sessionNudge || opening === 'system';
       // 實驗面板：要跟後端 openaiLab 開的白名單一致。
       view.sessionSettings.labReady = window.DFAISchema.isOpenAI(scene.model) && scene.settings.openaiLab === 'on';
-      if (view.lab) view.lab.session(view.sessionSettings.labReady, window.DFAISchema.geminiBrains.indexOf(scene.settings.openaiBrain) >= 0);
       view.callLimitMs = scene.settings.durationMinutes * 60000;
       view.callStartedAt = 0; view.nudgeSentAt = 0;
       if (view.sessionSettings.provider === 'openai') view.sessionSettings.automatic = 'on';

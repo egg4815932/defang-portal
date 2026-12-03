@@ -191,6 +191,7 @@
       socket.onopen = () => {
         if (this.run !== run || run.socket !== socket) return;
         const setup = JSON.parse(JSON.stringify(run.ticket.setup));
+        if (resume && run.labInstruction) setup.systemInstruction = run.labInstruction;
         if (resume) setup.sessionResumption = { handle: run.resumeHandle };
         socket.send(JSON.stringify({ setup: setup }));
       };
@@ -225,7 +226,7 @@
         clearTimeout(run.timeout);
         run.ready = true;
         if (!resumed && !run.testing && window.DFAIChime) window.DFAIChime(run.context);
-        this.emit('ready', { resumed: resumed });
+        this.emit('ready', { resumed: resumed, labEnabled: run.ticket.labEnabled === true });
         this.emit('state', run.muted ? '麥克風已靜音' : '已連線，可以開始說話');
       }
       if (message.sessionResumptionUpdate) {
@@ -282,6 +283,11 @@
       if (!run) return;
       if ((run.settings || {}).automatic === 'off') this.send(run, { clientContent: { turns: [{ role: 'user', parts: [{ text: text }] }], turnComplete: true } });
       else this.send(run, { realtimeInput: { text: text } });
+    }
+    lab(kind, text) {
+      const result = root.DFGeminiLab(this, kind, text);
+      this.emit('lab', { kind: 'sent', channel: kind, ...result });
+      return result;
     }
     manualTurn() {
       const run = this.run;

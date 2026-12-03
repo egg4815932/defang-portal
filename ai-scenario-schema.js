@@ -94,6 +94,7 @@ var DFAISchema = (function () {
   range('openaiMaxTokens', '大腦回答長度上限', '模型與聲音', 256, 4096, 256, 512, 'token', '適用 GPT-Live 系列。含思考 token；512 約 350～450 個中文字。');
   choice('openaiWebSearch', '大腦網路搜尋', '模型與聲音', onoff, 'on', '適用 GPT-Live 系列。開啟後遇到教材沒有的問題可即時查網路：OpenAI 大腦每次搜尋約 US$0.01，Gemini 大腦改用 Google 搜尋接地、費用依你的 Google 方案。真的查了的時候畫面會說一聲。網路資料不等於公司規定。');
   choice('openaiLab', '實驗面板', '連線（進階）', onoff, 'off', '適用 GPT-Live 系列，開發測試用，平常請關閉。開啟後通話頁右上角多一個「實驗」按鈕，可在通話中手動送：加規則、安靜補資料、給它講（會改寫）、偷問大腦（Gemini 大腦不能用），並顯示上下文用量。改設定（session.update）永遠不開。');
+  choice('geminiLab', 'Gemini 實驗面板', '連線（進階）', onoff, 'off', '自己試打時可用「實驗」臨時加規則、補資料、提示角色開口或問 Gemini。只影響當通，分享給學員時自動關閉。');
   choice('resumption', '斷線接回原對話', '連線（進階）', onoff, 'on');
   choice('compression', '長對話自動整理', '連線（進階）', onoff, 'on', '開啟後由 API 使用預設整理門檻。');
   range('reconnects', '最多重連次數', '連線（進階）', 0, 5, 1, 2, '次');
