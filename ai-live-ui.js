@@ -322,7 +322,7 @@
       },
       ended: () => { view.camera?.stop(); view.capture.finish(); controls(view, false, false); },
       error: text => { if (!view.client.run) end(view); status(view, text, true); },
-      record: payload => { ticket(payload, 'ai-call-record').catch(error => status(view, '本次通話記錄沒存到：' + (error && error.message || '未知原因'), true)); },
+      record: payload => { ticket(Object.assign({}, payload, { sceneId: view.recordSceneId || '' }), 'ai-call-record').catch(error => status(view, '本次通話記錄沒存到：' + (error && error.message || '未知原因'), true)); },
       activity: activity,
       inputLevel: event => view.feedback.level('input', event),
       inputPCM: event => view.capture.add(event),
@@ -359,6 +359,8 @@
       if (view.sessionSettings.provider === 'openai') view.sessionSettings.automatic = 'on';
       view.model.value = scene.model;
       const options = { scenario: scene, sceneId: selected && !selected.id.startsWith('builtin-') ? selected.id : '' };
+      // 存檔時記下這通用的情境，掛斷後評分才找得到它的評分規則。
+      view.recordSceneId = options.sceneId;
       view.version++;
       const version = view.version;
       view.testing = false;

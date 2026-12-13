@@ -51,7 +51,7 @@
       pauseMs: 'api', interruption: 'api', thinking: 'api', thinking4: 'api', geminiWebSearch: 'api', openaiBrain: 'api', openaiEffort: 'api', openaiMaxTokens: 'api', openaiWebSearch: 'api', openaiLab: 'api local', resumption: 'api', compression: 'api', startSeconds: 'api',
       geminiLab: 'api local', automatic: 'api local', subtitles: 'api local', durationMinutes: 'api local',
       requireMaterial: 'local', materialLimit: 'local', echo: 'local', noiseSuppression: 'local',
-      autoGainControl: 'local', reconnects: 'local', timeoutSeconds: 'local', requestsPerMinute: 'local', nudgeMinutes: 'local' };
+      autoGainControl: 'local', reconnects: 'local', timeoutSeconds: 'local', requestsPerMinute: 'local', nudgeMinutes: 'local', gradingRule: 'local' };
     const kindNotes = {
       automatic: '手動模式同時關掉 API 的自動偵測，並在對話頁顯示按鈕。',
       subtitles: 'API 決定要不要開轉錄，前端決定顯示誰的字幕。',
@@ -60,6 +60,7 @@
       sentences: '滑桿只是寫進指令的數字，說到句數不會被切斷。',
       questions: '滑桿只是寫進指令的數字，不是硬性題數。',
       openaiLab: '後端決定這通電話開哪些背景管道；前端面板只在打勾時出現。',
+      gradingRule: '只在掛斷後交給評分模型；語音模型看不到，通話中不會評分。',
       nudgeMinutes: '瀏覽器自己計時，到點才把下面那句話送出去。Gemini 當成你說的話，GPT-Live 插一句應用指令。'
     };
     function badges(key) {
