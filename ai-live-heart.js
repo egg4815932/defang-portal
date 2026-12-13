@@ -106,17 +106,22 @@
     };
 
     function frame(now) {
+      // 省電：最多每秒畫 30 張（120Hz 螢幕也一樣）；心電圖仍照經過時間每秒推 60 點，速度不變。
+      if (now - last < 30) { raf = requestAnimationFrame(frame); return; }
       const delta = Math.min(0.05, (now - last) / 1000) || 0;
+      const steps = Math.max(1, Math.round(delta * 60));
       last = now;
-      if (now - stamp > 300) { inputLevel *= 0.85; outputLevel *= 0.85; }
-      // 聲音越大，心搏越高也越密；沒聲音就不再排新的心搏。
-      if (!queue.length) {
-        if (cooldown > 0) cooldown--;
-        else if (dialing) { queue = PULSE.slice(); amplitude = 12; cooldown = 34; }
-        else if (inputLevel > 0.04) { queue = PULSE.slice(); amplitude = inputLevel * 30; cooldown = Math.round(15 - inputLevel * 9); }
+      for (let step = 0; step < steps; step++) {
+        if (now - stamp > 300) { inputLevel *= 0.85; outputLevel *= 0.85; }
+        // 聲音越大，心搏越高也越密；沒聲音就不再排新的心搏。
+        if (!queue.length) {
+          if (cooldown > 0) cooldown--;
+          else if (dialing) { queue = PULSE.slice(); amplitude = 12; cooldown = 34; }
+          else if (inputLevel > 0.04) { queue = PULSE.slice(); amplitude = inputLevel * 30; cooldown = Math.round(15 - inputLevel * 9); }
+        }
+        buffer.copyWithin(0, 1);
+        buffer[POINTS - 1] = queue.length ? queue.shift() * amplitude : 0;
       }
-      buffer.copyWithin(0, 1);
-      buffer[POINTS - 1] = queue.length ? queue.shift() * amplitude : 0;
       let path = 'M0 ' + MID;
       for (let i = 0; i < POINTS; i++) {
         path += 'L' + ((i / (POINTS - 1)) * SPAN).toFixed(1) + ' ' + (MID - buffer[i]).toFixed(1);

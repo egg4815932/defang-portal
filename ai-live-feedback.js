@@ -86,7 +86,12 @@
       if (['idle', 'muted', 'paused', 'stalled', 'blocked'].includes(state)) this.level('input', { level: 0, bands: [] });
     }
     level(kind, event) {
+      // 省電：音量條整塊看不見（心臟模式 display:none）時，只在「有聲／沒聲」切換那一下才改 DOM，
+      // 其餘每秒十幾筆的條高與波形都跳過；這樣重新顯示時也不會停在過期的「說話中」。
       const active = event.level > 0.003;
+      this.applied = this.applied || {};
+      if (this.applied[kind] === active && !this.element.getClientRects().length) return;
+      this.applied[kind] = active;
       const strength = Math.min(1, Math.sqrt(event.level * 6));
       if (kind === 'input') {
         this.user.classList.toggle('speaking', active);
