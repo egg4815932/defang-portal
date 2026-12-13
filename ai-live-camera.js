@@ -61,7 +61,8 @@
         await video.play();
         if (current !== run) return;
         notify({state:'on', devices, source:label(track) || '瀏覽器提供的鏡頭'});
-        const context = canvas.getContext('2d');
+        // 省電：送給 Gemini 的那張維持 768px、每秒一張；其餘只給自己看的預覽用 480px 小畫布、每秒 5 張。
+        const small = document.createElement('canvas');
         let sent = false;
         function capture() {
           if (current !== run) return;
@@ -70,17 +71,18 @@
             notify({ state:'on', message:'正在等候鏡頭畫面' }); return;
           }
           try {
-            const scale = Math.min(1, 768 / Math.max(video.videoWidth, video.videoHeight));
+            const now = performance.now(), share = now >= nextShare, target = share ? canvas : small;
+            const scale = Math.min(1, (share ? 768 : 480) / Math.max(video.videoWidth, video.videoHeight));
             const width = Math.max(1, Math.round(video.videoWidth * scale)), height = Math.max(1, Math.round(video.videoHeight * scale));
-            if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const data = canvas.toDataURL('image/jpeg', 0.76).split(',')[1];
-            const now = performance.now();
-            if (now >= nextShare) { sent = !!sendFrame(data); nextShare = now + 1000; }
+            if (target.width !== width || target.height !== height) { target.width = width; target.height = height; }
+            target.getContext('2d').drawImage(video, 0, 0, width, height);
+            const data = target.toDataURL('image/jpeg', share ? 0.76 : 0.7).split(',')[1];
+            // 900 而不是 1000：計時器每 200ms 一拍，抓滿 1000 會拖到第 1200ms，變成每秒不到一張。
+            if (share) { sent = !!sendFrame(data); nextShare = now + 900; }
             notify({ state:'on', data, sent });
           } catch (_) { stop('無法取得鏡頭影格，請重新開啟'); }
         }
-        run.timer = setInterval(capture, 150);
+        run.timer = setInterval(capture, 200);
         capture();
       } catch (error) {
         if (current === run) stop(({NotAllowedError:'鏡頭權限未開啟，請在瀏覽器允許使用相機', NotFoundError:'找不到可用鏡頭，請重新選擇來源',

@@ -102,6 +102,7 @@
       const strength = Math.min(1, Math.sqrt(Math.max(0, event.level) * 6));
       if (kind === 'input') inputLevel = strength; else outputLevel = strength;
       stamp = performance.now();
+      tick();
     };
 
     function frame(now) {
@@ -129,6 +130,10 @@
       pulse += (target - pulse) * ease;
       heart.style.transform = 'scale(' + (1 + pulse * SWELL).toFixed(4) + ')';
       showClock();
+      // 省電：沒接通、沒撥號、線已平、心已回原尺寸就停畫；收到音量或狀態改變時由 tick() 叫醒。
+      if (!connected && !dialing && !queue.length && inputLevel <= 0.04 && pulse < 0.001 && !buffer.some(v => v)) {
+        raf = 0; return;
+      }
       raf = requestAnimationFrame(frame);
     }
     function tick() {
