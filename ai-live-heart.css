@@ -14,8 +14,10 @@
 
 /* 心臟舞台 */
 .minimal .conversation{border:0;background:transparent;overflow:visible}
-.heart-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
-.heart{width:min(60vh,80vw,500px);height:auto;max-height:100%;overflow:visible;transform-origin:center;will-change:transform;filter:drop-shadow(0 12px 26px #2c6a401a)}
+.heart-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+.heart{width:min(60vh,80vw,500px);height:auto;max-height:100%;overflow:visible;transform-origin:center;will-change:transform}
+.heart-shadow{fill:#2c6a401a}
+.heart-line{position:absolute;max-height:calc(100% - 16px)}
 .heart-idle{fill:#dfe6e1;stroke:#dfe6e1;stroke-width:2;transition:opacity .45s ease}
 .minimal.call-live .heart-idle{opacity:0}
 .minimal.dialing .heart-idle{fill:#d3ddd6;stroke:#d3ddd6}
@@ -37,6 +39,7 @@
 .minimal.subtitles .transcript{display:block;flex:1;border:1px solid #d0e6d6;border-radius:20px;background:#ffffffcc;margin-top:10px}
 .minimal.subtitles .heart-stage{flex:none;height:clamp(96px,17vh,150px)}
 .minimal.subtitles .heart{width:auto;height:100%}
+.minimal.subtitles .heart-line{height:calc(100% - 16px)}
 .minimal [data-subtitles][aria-pressed=true]{background:#d8efdf}
 
 @media(max-width:650px){.scenario-cards{gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.scenario-card{flex:0 1 150px;min-height:92px;padding:12px;font-size:15px;border-radius:18px}.heart{width:min(52vh,90vw,400px)}.call-left{font-size:19px}.minimal footer{padding-bottom:clamp(8px,4vh,38px)}}

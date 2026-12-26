@@ -40,6 +40,14 @@
     src:url("fonts/LINESeedTW-Regular-v1.400.woff2") format("woff2");
     font-style:normal;font-weight:400;font-display:swap
   }
+  /* 啟動頁只用到兩百多個字：同一套字型切出 65KB 小檔，開機不必等 3.4MB；沒收錄的字才會回頭載上面那份完整檔。
+     ⚠ 本頁新增中文字後用 pyftsubset 重切並更新 unicode-range；漏切不會缺字，只是變回載大檔。 */
+  @font-face{
+    font-family:"LINE Seed TW";
+    src:url("fonts/LINESeedTW-boot-v1.400.woff2") format("woff2");
+    font-style:normal;font-weight:400;font-display:swap;
+    unicode-range:U+20-7E,U+2026,U+2192,U+4E00,U+4E0A,U+4E2D,U+4E3B,U+4EFB,U+4F60,U+4F7F,U+4FE1,U+500B,U+5011,U+5165,U+5167-5169,U+5217,U+52D5,U+5361,U+539F,U+53C3,U+53EA,U+53EF,U+540C,U+54C1,U+555F,U+5716,U+5728,U+5831,U+591A,U+5B89,U+5B8C,U+5B9A,U+5C40,U+5C64,U+5DF1-5DF2,U+5E55,U+5F35,U+5FB7,U+614B,U+6211,U+6307,U+6309,U+6389,U+63D0,U+64CB,U+6539,U+653E,U+6574,U+6578,U+65B0,U+660E,U+662F,U+6642,U+6703,U+6709,U+672C,U+67E5,U+689D,U+6A5F,U+6AA2,U+6B21,U+6B62,U+6B65,U+6BBC,U+6C42,U+6C7A,U+6C92,U+7248,U+724C,U+72C0,U+7368,U+751F,U+7528,U+7531,U+756B,U+7684,U+771F,U+78BC,U+793A,U+7981,U+7ACB,U+7B49,U+7CFB,U+7D71,U+7D93,U+7E2E,U+7F6E,U+80FD,U+81EA,U+82B3,U+85CF,U+85E5,U+87A2,U+884C,U+88DC-88DD,U+8907,U+89E3,U+8A62,U+8AAA,U+8ACB,U+8F09,U+8FEB,U+8FF7,U+9023,U+9032,U+90A3,U+90E8,U+91CD,U+9215,U+932F,U+9396,U+96B1,U+9762,U+9801,U+986F,U+FF08-FF09,U+FF0C
+  }
   /* 系統與 iframe 交接期間只露出柔白薄荷底，不加遮罩、假進度或等待動畫。 */
   html,body{margin:0;height:100%;
     background-color:#F6F9F6;
@@ -725,28 +733,28 @@ window.addEventListener('message', function (e) {
   });
 })();
 </script>
-<script src="ai-brain-client.js?v=20260924-1"></script>
-<script src="ai-live-chime.js?v=20260924-1"></script>
-<script src="ai-live-end-chime.js?v=20261014-4"></script>
-<script src="ai-gemini-lab.js?v=20261203-3"></script>
-<script src="ai-live-client.js?v=20261203-3"></script>
-<script src="ai-live-camera.js?v=20261214-1"></script>
-<script src="ai-openai-client.js?v=20261014-4"></script>
-<script src="ai-live-wakelock.js?v=20260927-1"></script>
-<script src="ai-live-recorder.js?v=20260924-1"></script>
-<script src="ai-live-service.js?v=20261203-4"></script>
-<script src="ai-scenario-schema.js?v=20261214-2"></script>
-<script src="ai-voice-notes.js?v=20261203-1"></script>
-<script src="ai-voice-samples.js?v=20261203-1"></script>
-<script src="ai-voice-library.js?v=20261203-1"></script>
-<script src="ai-scenario-access.js?v=20260930-1"></script>
-<script src="ai-scenarios.js?v=20261214-2"></script>
-<script src="ai-live-feedback.js?v=20261214-2"></script>
-<script src="ai-live-settings.js?v=20261203-1"></script>
-<script src="ai-live-capture.js?v=20260920-1"></script>
-<script src="ai-live-compact.js?v=20261203-4"></script>
-<script src="ai-live-heart.js?v=20261214-2"></script>
-<script src="ai-live-lab.js?v=20261203-3"></script>
-<script src="ai-live-ui.js?v=20261214-2"></script>
+<script src="ai-brain-client.js?v=20260924-1" defer fetchpriority="low"></script>
+<script src="ai-live-chime.js?v=20260924-1" defer fetchpriority="low"></script>
+<script src="ai-live-end-chime.js?v=20261014-4" defer fetchpriority="low"></script>
+<script src="ai-gemini-lab.js?v=20261203-3" defer fetchpriority="low"></script>
+<script src="ai-live-client.js?v=20261203-3" defer fetchpriority="low"></script>
+<script src="ai-live-camera.js?v=20261214-1" defer fetchpriority="low"></script>
+<script src="ai-openai-client.js?v=20261014-4" defer fetchpriority="low"></script>
+<script src="ai-live-wakelock.js?v=20260927-1" defer fetchpriority="low"></script>
+<script src="ai-live-recorder.js?v=20260924-1" defer fetchpriority="low"></script>
+<script src="ai-live-service.js?v=20261203-4" defer fetchpriority="low"></script>
+<script src="ai-scenario-schema.js?v=20261214-2" defer fetchpriority="low"></script>
+<script src="ai-voice-notes.js?v=20261203-1" defer fetchpriority="low"></script>
+<script src="ai-voice-samples.js?v=20261203-1" defer fetchpriority="low"></script>
+<script src="ai-voice-library.js?v=20261203-1" defer fetchpriority="low"></script>
+<script src="ai-scenario-access.js?v=20260930-1" defer fetchpriority="low"></script>
+<script src="ai-scenarios.js?v=20261214-2" defer fetchpriority="low"></script>
+<script src="ai-live-feedback.js?v=20261214-2" defer fetchpriority="low"></script>
+<script src="ai-live-settings.js?v=20261203-1" defer fetchpriority="low"></script>
+<script src="ai-live-capture.js?v=20260920-1" defer fetchpriority="low"></script>
+<script src="ai-live-compact.js?v=20261203-4" defer fetchpriority="low"></script>
+<script src="ai-live-heart.js?v=20261227-1" defer fetchpriority="low"></script>
+<script src="ai-live-lab.js?v=20261203-3" defer fetchpriority="low"></script>
+<script src="ai-live-ui.js?v=20261227-1" defer fetchpriority="low"></script>
 </body>
 </html>
